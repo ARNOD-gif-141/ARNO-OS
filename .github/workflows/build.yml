@@ -1,98 +1,142 @@
-name: Build Arno Link APK
+name: Build ARNO OS & Arno Link App
 
 on:
-  workflow_dispatch:
   push:
-    branches: [main, master]
+    branches: [ "main" ]
+  workflow_dispatch:
 
 jobs:
-  build:
+  build-app:
+    name: Build Arno Link Android APK
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: "temurin"
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: "stable"
           cache: true
 
-      - name: Create the Android project
-        run: |
-          flutter create --platforms=android --project-name arno_link --org com.arnod tmp_app
-          cp -r tmp_app/android ./android
-          rm -rf tmp_app
+      - name: Create temporary Flutter project
+        run: flutter create --platforms=android --project-name arno_link --org com.arnod tmp_app
 
-      - name: Name, permissions and Android version
+      - name: Copy app sources, Kotlin files, and assets
+        run: |
+          cp app/pubspec.yaml tmp_app/pubspec.yaml
+          cp app/main.dart tmp_app/lib/main.dart
+
+          if [ -d app/assets ]; then
+            mkdir -p tmp_app/assets
+            cp -r app/assets/* tmp_app/assets/
+          fi
+
+          KT_DIR="tmp_app/android/app/src/main/kotlin/com/arnod/arno_link"
+          mkdir -p "$KT_DIR"
+          cp app/MainActivity.kt "$KT_DIR/MainActivity.kt"
+          cp app/NotifService.kt "$KT_DIR/NotifService.kt"
+
+      - name: Patch Android minSdk & notification permissions
         run: |
           python3 - <<'PY'
-          import glob, re
-          p = 'android/app/src/main/AndroidManifest.xml'
-          s = open(p).read()
-          perms = '''
+          from pathlib import Path
+
+          # 1. Ensure minSdk is 24 in app/build.gradle.kts (or build.gradle)
+          for gradle_file in [Path("tmp_app/android/app/build.gradle.kts"), Path("tmp_app/android/app/build.gradle")]:
+              if gradle_file.exists():
+                  text = gradle_file.read_text()
+                  text = text.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+                  text = text.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+                  gradle_file.write_text(text)
+                  print(f"Patched minSdk -> {gradle_file}")
+
+          # 2. Ensure Bluetooth, Internet, and NotificationListenerService permissions exist in AndroidManifest.xml
+          manifest = Path("tmp_app/android/app/src/main/AndroidManifest.xml")
+          if manifest.exists():
+              m = manifest.read_text()
+              perms = """
+              <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+              <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
               <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
               <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
               <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
               <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
-              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-              <uses-permission android:name="android.permission.INTERNET"/>
-              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-              <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
-              <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
-              <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
-              <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
-              <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
-              <uses-permission android:name="android.permission.VIBRATE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION"/>
-              <queries><intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent></queries>
-              <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
-          '''
-          s = s.replace('<application', perms + '\n    <application', 1)
-          svc = '''
-              <service android:name=".NotifService" android:label="Arno Link" android:exported="true" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-                  <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
-              </service>
-          '''
-          svc += '''
-              <service android:name=".MirrorService" android:exported="false" android:foregroundServiceType="mediaProjection"/>
-          '''
-          s = s.replace('</application>', svc + '\n    </application>', 1)
-          s = re.sub(r'android:label="[^"]*"', 'android:label="Arno Link"', s, count=1)
-          s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
-          open(p, 'w').write(s)
-          for g in glob.glob('android/app/build.gradle*'):
-              t = open(g).read()
-              t = t.replace('minSdk = flutter.minSdkVersion', 'minSdk = 24').replace('minSdkVersion flutter.minSdkVersion', 'minSdkVersion 24')
-              open(g, 'w').write(t)
-          kts = '\nsubprojects {\n    val fixSdk = { p: Project -> p.extensions.findByName("android")?.withGroovyBuilder { "compileSdkVersion"(36) } }\n    if (state.executed) { fixSdk(this) } else { afterEvaluate { fixSdk(this) } }\n    tasks.configureEach { if (name.startsWith("lint")) { enabled = false } }\n}\n'
-          grv = "\nsubprojects {\n    def fixSdk = { p -> if (p.hasProperty('android')) { p.android.compileSdkVersion 36 } }\n    if (state.executed) { fixSdk(it) } else { afterEvaluate { fixSdk(it) } }\n    tasks.configureEach { t -> if (t.name.startsWith('lint')) { t.enabled = false } }\n}\n"
-          for f, snip in (('android/build.gradle.kts', kts), ('android/build.gradle', grv)):
-              try:
-                  t = open(f).read(); open(f, 'w').write(t + snip); print('sdk patch ->', f)
-              except FileNotFoundError:
-                  pass
-          print('patched')
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+          """
+              if "BLUETOOTH_CONNECT" not in m:
+                  m = m.replace("<application", perms + "\n    <application", 1)
+
+              service_decl = """
+                  <service
+                      android:name=".NotifService"
+                      android:label="Arno Link Notification Listener"
+                      android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.service.notification.NotificationListenerService" />
+                      </intent-filter>
+                  </service>
+          """
+              if "NotifService" not in m:
+                  m = m.replace("</application>", service_decl + "\n    </application>", 1)
+
+              manifest.write_text(m)
+              print("Patched AndroidManifest.xml")
           PY
 
-      - name: Add native code (media keys + notifications)
+      - name: Install dependencies and generate launcher icon
+        working-directory: tmp_app
         run: |
-          mkdir -p android/app/src/main/kotlin/com/arnod/arno_link
-          rm -f android/app/src/main/kotlin/com/arnod/arno_link/MainActivity.kt
-          cp MainActivity.kt android/app/src/main/kotlin/com/arnod/arno_link/MainActivity.kt
-          cp NotifService.kt android/app/src/main/kotlin/com/arnod/arno_link/NotifService.kt
+          flutter pub get
+          if grep -q "flutter_launcher_icons:" pubspec.yaml && [ -f assets/icon.png ]; then
+            dart run flutter_launcher_icons
+          fi
 
-      - run: flutter pub get
-      - run: dart run flutter_launcher_icons
-      - run: flutter build apk --release
+      - name: Build release APK
+        working-directory: tmp_app
+        run: flutter build apk --release
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: ArnoLink-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: arno-link-android-apk
+          path: tmp_app/build/app/outputs/flutter-apk/app-release.apk
+
+  build-firmware:
+    name: Build ARNO OS ESP32-C3 Firmware
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PlatformIO
+        run: pip install -U platformio
+
+      - name: Prepare PlatformIO src directory and build
+        working-directory: firmware
+        run: |
+          mkdir -p src
+          cp arno_os.ino faces.h screens.h types.h webui.h src/
+          pio run
+
+      - name: Upload Firmware binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arno-os-esp32c3-firmware
+          path: firmware/.pio/build/*/firmware.bin
