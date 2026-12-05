@@ -26,6 +26,16 @@ jobs:
           channel: "stable"
           cache: true
 
+      - name: Cache Gradle packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('tmp_app/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
       - name: Create temporary Flutter project
         run: flutter create --platforms=android --project-name arno_link --org com.arnod tmp_app
 
@@ -49,7 +59,6 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
 
-          # 1. Ensure minSdk is 24 in app/build.gradle.kts (or build.gradle)
           for gradle_file in [Path("tmp_app/android/app/build.gradle.kts"), Path("tmp_app/android/app/build.gradle")]:
               if gradle_file.exists():
                   text = gradle_file.read_text()
@@ -58,7 +67,6 @@ jobs:
                   gradle_file.write_text(text)
                   print(f"Patched minSdk -> {gradle_file}")
 
-          # 2. Ensure Bluetooth, Internet, and NotificationListenerService permissions exist in AndroidManifest.xml
           manifest = Path("tmp_app/android/app/src/main/AndroidManifest.xml")
           if manifest.exists():
               m = manifest.read_text()
@@ -102,9 +110,17 @@ jobs:
             dart run flutter_launcher_icons
           fi
 
-      - name: Build release APK
+      - name: Build release APK (with retry on 429)
         working-directory: tmp_app
-        run: flutter build apk --release
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release; then
+              exit 0
+            fi
+            echo "Build attempt $attempt failed; waiting before retry..."
+            sleep $((attempt * 15))
+          done
+          exit 1
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
@@ -123,20 +139,4 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
-
-      - name: Install PlatformIO
-        run: pip install -U platformio
-
-      - name: Prepare PlatformIO src directory and build
-        working-directory: firmware
-        run: |
-          mkdir -p src
-          cp arno_os.ino faces.h screens.h types.h webui.h src/
-          pio run
-
-      - name: Upload Firmware binary artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: arno-os-esp32c3-firmware
-          path: firmware/.pio/build/*/firmware.bin
+          python
