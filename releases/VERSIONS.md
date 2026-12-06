@@ -8,7 +8,7 @@
 | 2.3 | 5 more games (23), Chrome-style dino gravity, original Flappy gravity, rotating-disc music UI, gyro on GPIO4/5 | gyro "none" / not working, boot animation choppy |
 | 2.4 | Anime Mode (20 faces), Transformer boot GIF, 3 tactile buttons (GPIO0/1/3) | bird boot picture too small, dizzy-face spiral bug |
 | 2.5 | Main Menu (7 taps), Settings, Boot Animation choice, dino continue/quit, smoother boot | Sound Wave face felt stuck; menu buttons slow; Manual + gyro unused |
-| 2.6 | instant buttons (1 ms task), BACK/MENU, Shutdown, WiFi/BT switch, Reset Game Scores, 5 new boot anims, 3 button games, 6 faces, video mirror, Manual + gyro removed | not yet tested on hardware |
+| 2.6 | instant buttons (1 ms task), BACK/MENU, Shutdown, WiFi/BT switch, Reset Game Scores, 5 new boot anims, 3 button games, 6 faces, video mirror, Manual + gyro removed | - |
 
 ## v2.7
 + Cyberpunk Bluetooth/Wi-Fi toasts; Tools menu (Pomodoro, Alarm, Stopwatch, Countdown, Wi-Fi Scan, Hi-Scores, Oracle, Torch)
