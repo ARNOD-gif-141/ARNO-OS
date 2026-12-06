@@ -6,10 +6,10 @@
 
 **Custom firmware for a pocket-sized ESP32-C3 desk companion — animated faces, 38+ mini-games, Wi-Fi, a privacy lock, and a phone app, all on a 0.96" OLED.**
 
-![License](https://img.shields.io/badge/license-MIT-brightgreen)
-![Version](https://img.shields.io/badge/version-v2.9-blue)
-![Platform](https://img.shields.io/badge/board-ESP32--C3-orange)
-![Status](https://img.shields.io/badge/status-active-success)
+[![License](https://img.shields.io/badge/license-MIT-brightgreen)](LICENSE)
+[![Version](https://img.shields.io/badge/version-v2.9-blue)](../../releases)
+[![Platform](https://img.shields.io/badge/board-ESP32--C3-orange)](https://www.espressif.com/en/products/socs/esp32-c3)
+[![Status](https://img.shields.io/badge/status-active-success)](../../commits/main)
 
 </div>
 
