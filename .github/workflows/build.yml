@@ -85,8 +85,12 @@ jobs:
         run: |
           mkdir -p android/app/src/main/kotlin/com/arnod/arno_link
           rm -f android/app/src/main/kotlin/com/arnod/arno_link/MainActivity.kt
-          cp MainActivity.kt android/app/src/main/kotlin/com/arnod/arno_link/MainActivity.kt
-          cp NotifService.kt android/app/src/main/kotlin/com/arnod/arno_link/NotifService.kt
+          cp app/MainActivity.kt android/app/src/main/kotlin/com/arnod/arno_link/MainActivity.kt
+          cp app/NotifService.kt android/app/src/main/kotlin/com/arnod/arno_link/NotifService.kt
+          cp app/pubspec.yaml pubspec.yaml
+          mkdir -p lib assets
+          cp app/main.dart lib/main.dart
+          cp app/assets/icon.png assets/icon.png
 
       - run: flutter pub get
       - run: dart run flutter_launcher_icons
