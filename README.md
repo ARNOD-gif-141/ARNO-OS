@@ -20,10 +20,8 @@
 ## Getting Started
 
 1. Go to **[Releases](../../releases)** and download the newest `ARNO_OS_full.bin` (first flash) and the **Arno Link** `.apk`.
-2. Flash it with [esptool](https://github.com/espressif/esptool):
-   ```
-   esptool.py --chip esp32c3 --port <YOUR_PORT> write_flash 0x0 ARNO_OS_full.bin
-   ```
+2. Flash it with [ESP Web Tool ](https://esptool.spacehuhn.com/):
+
 3. On first power-up, Desk Buddy shows a one-time **Setup** page to join Wi-Fi. After that it boots straight to your face.
 4. For every update after that, use `ARNO_OS_update.bin` over OTA (**Menu → Web Setup**, join `OTA-UPDATE` / `OTA1234`) instead of re-flashing, so your saved faces, Wi-Fi, clock, and Privacy Lock stay put.
 
